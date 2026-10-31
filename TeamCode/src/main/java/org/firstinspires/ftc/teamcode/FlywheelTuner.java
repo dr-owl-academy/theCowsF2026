@@ -16,8 +16,8 @@ public class FlywheelTuner extends OpMode {
     public double curTargetVelocity = highVelocity;
 
     // PIDF Constants (Tuned on the fly)
-    public double p = 0.0;
-    public double f = 15.58;
+    public double p = 45;
+    public double f = 12.58;
 
     // Step adjustment sensitivity array
     public double[] stepSizes = {10.0, 1.0, 0.1, 0.01, 0.001};
