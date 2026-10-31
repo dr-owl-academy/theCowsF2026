@@ -13,13 +13,13 @@ public class coach_flywheel_tuner extends OpMode {
 
     // Hardware and tuning variables
     public DcMotorEx flywheelMotor;
-    public double highVelocity = 1500;
+    public double highVelocity = 2000;
     public double lowVelocity = 900;
     public double curTargetVelocity = highVelocity;
 
     // PIDF constants: adjusted using the gamepad
-    public double p = 0.0;
-    public double f = 15.58;
+    public double p = 45;
+    public double f = 12.58;
 
     // Step adjustment sensitivity
     public double[] stepSizes = {10.0, 1.0, 0.1, 0.01, 0.001};
