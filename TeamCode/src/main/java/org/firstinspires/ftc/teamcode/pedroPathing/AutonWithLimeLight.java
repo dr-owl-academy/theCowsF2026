@@ -13,7 +13,7 @@ import org.firstinspires.ftc.teamcode.pedroPathing.AutonWithLimeLight.Move;
 import org.firstinspires.ftc.teamcode.pedroPathing.AutonWithLimeLight.Spot;
 import org.firstinspires.ftc.teamcode.pedroPathing.AutonWithLimeLight.Stage;
 
-public final class AutonWithLimeLight {
+public final class AutonWithLimeLight{
 
     public enum Stage {
         SHOOT_PRELOADS,
@@ -201,11 +201,11 @@ public final class AutonWithLimeLight {
     private static final double HALF_LENGTH = 431.0 / 25.4 / 2;
     private static final double HALF_WIDTH = 436.7 / 25.4 / 2;
 
-    public HiveRoutePlanner() {
+    public AutonWithLimeLight() {
         this(HALF_LENGTH, HALF_LENGTH, HALF_WIDTH, HALF_WIDTH, 1.0);
     }
 
-    public HiveRoutePlanner(double front, double back, double left,
+    public AutonWithLimeLight(double front, double back, double left,
                             double right, double margin) {
         drive = new HiveDrive(front, back, left, right, margin);
     }
