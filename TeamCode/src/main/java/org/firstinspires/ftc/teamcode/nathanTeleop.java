@@ -15,6 +15,11 @@ public class nathanTeleop extends LinearOpMode {
     private DcMotor rightFront;
     private DcMotor rightBack;
     private DcMotor leftBack;
+    private DcMotor intake;
+    private DcMotor transfer;
+    private DcMotor pollen_shooter;
+    private DcMotor nectar_shooter;
+
 
     // Servos
     @Override
@@ -24,6 +29,12 @@ public class nathanTeleop extends LinearOpMode {
         rightFront = hardwareMap.get(DcMotor.class, "rightFront");
         rightBack = hardwareMap.get(DcMotor.class, "rightBack");
         leftBack = hardwareMap.get(DcMotor.class, "leftBack");
+
+        intake = hardwareMap.get(DcMotor.class, "intake");
+        transfer = hardwareMap.get(DcMotor.class, "transfer");
+        pollen_shooter = hardwareMap.get(DcMotor.class, "pollenShooter");
+        nectar_shooter = hardwareMap.get(DcMotor.class, "nectarShooter");
+
 
 
         // Motor directions (adjust if necessary)
@@ -44,6 +55,28 @@ public class nathanTeleop extends LinearOpMode {
             leftBack.setPower(drive - strafe + turn);
             rightBack.setPower(drive + strafe - turn);
 
+            if (gamepad1.a) {
+                intake.setPower(0.85);  // Forward
+            }
+
+            if (gamepad1.x) {
+                intake.setPower(-0.85); // Reverse
+            }
+
+            // TRANSFER MOTOR
+            if (gamepad1.dpad_up) {
+                transfer.setPower(0.75);  // Forward
+            }
+
+            if (gamepad1.dpad_down) {
+                transfer.setPower(-0.75); // Reverse
+            }
+
+            // STOP BOTH MOTORS
+            if (gamepad1.b) {
+                intake.setPower(0.0);
+                transfer.setPower(0.0);
+            }
         }
     }
 }

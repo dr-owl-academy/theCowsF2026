@@ -22,20 +22,20 @@ public class sorterIntakeTest extends LinearOpMode {
 
             // INTAKE MOTOR
             if (gamepad1.a) {
-                intake.setPower(0.5);  // Forward
+                intake.setPower(0.85);  // Forward
             }
 
             if (gamepad1.x) {
-                intake.setPower(-0.5); // Reverse
+                intake.setPower(-0.85); // Reverse
             }
 
             // TRANSFER MOTOR
             if (gamepad1.dpad_up) {
-                transfer.setPower(1);  // Forward
+                transfer.setPower(0.75);  // Forward
             }
 
             if (gamepad1.dpad_down) {
-                transfer.setPower(-1); // Reverse
+                transfer.setPower(-0.75); // Reverse
             }
 
             // STOP BOTH MOTORS
