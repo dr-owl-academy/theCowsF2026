@@ -21,6 +21,7 @@ public class nathanTeleop extends LinearOpMode {
     private DcMotor nectar_shooter;
 
 
+
     // Servos
     @Override
     public void runOpMode() {
@@ -34,6 +35,16 @@ public class nathanTeleop extends LinearOpMode {
         transfer = hardwareMap.get(DcMotor.class, "transfer");
         pollen_shooter = hardwareMap.get(DcMotor.class, "pollenShooter");
         nectar_shooter = hardwareMap.get(DcMotor.class, "nectarShooter");
+
+        pollen_shooter.setDirection(DcMotor.Direction.REVERSE);
+        pollen_shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        pollen_shooter.setPower(0);
+
+        nectar_shooter.setDirection(DcMotor.Direction.REVERSE);
+        nectar_shooter.setMode(DcMotor.RunMode.RUN_WITHOUT_ENCODER);
+        nectar_shooter.setPower(0);
+
+
 
 
 
@@ -71,6 +82,7 @@ public class nathanTeleop extends LinearOpMode {
             if (gamepad1.dpad_down) {
                 transfer.setPower(-0.75); // Reverse
             }
+
 
             // STOP BOTH MOTORS
             if (gamepad1.b) {
