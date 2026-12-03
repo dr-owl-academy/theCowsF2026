@@ -61,6 +61,8 @@ public class auton_Red_Path48_9 extends OpMode {
     private PathChain driveToCornerIntake1;
     private PathChain driveToCornerIntake2;
     private PathChain driveToCornerIntake3;
+    private PathChain driveToShotToward1;
+    private PathChain driveToShotAway1;
 
     private AutoState state = AutoState.START;
 
@@ -118,10 +120,32 @@ public class auton_Red_Path48_9 extends OpMode {
                 .addPath(new BezierLine(new Pose(48, 9),new Pose(10,10)))
                 .setConstantHeadingInterpolation(Math.toRadians(180))
                 .build();
+        driveToShotToward1 = follower.pathBuilder()
+                .addPath(new BezierLine(new Pose(10, 10),new Pose(60,24)))
+                .setLinearHeadingInterpolation(Math.toRadians(180),Math.toRadians(90))
+                .build();
+        driveToShotAway1 = follower.pathBuilder()
+                .addPath(new BezierLine(new Pose(10, 10),new Pose(32,126)))
+                .setLinearHeadingInterpolation(Math.toRadians(180),Math.toRadians(270))
+                .build();
 
 
 
 
+    }
+    private void saveDetection() {
+
+        HiveDirection direction = detectHive();
+
+        if (direction == HiveDirection.TOWARD) {
+            detectedTip = 0;
+        }
+        else if (direction == HiveDirection.AWAY) {
+            detectedTip = 1;
+        }
+        else {
+            detectedTip = -1;
+        }
     }
 
     private void autonomousPathUpdate() {
@@ -167,6 +191,17 @@ public class auton_Red_Path48_9 extends OpMode {
                 break;
 
             case DRIVE_TO_SHOT2:
+                if (detectedTip == 1){
+                    follower.followPath(driveToShotToward1, true);
+
+                } else if (detectedTip == 0) {
+                    follower.followPath(driveToShotAway1, true);
+                    
+                }
+                else {
+                    follower.followPath(driveToShotToward1, true);
+                }
+
                 state = AutoState.WAIT_FOR_PATH2;
                 break;
 
@@ -236,20 +271,7 @@ public class auton_Red_Path48_9 extends OpMode {
 
     // SAVE LIMELIGHT DETECTION
 
-    private void saveDetection() {
 
-        HiveDirection direction = detectHive();
-
-        if (direction == HiveDirection.TOWARD) {
-            detectedTip = 0;
-        }
-        else if (direction == HiveDirection.AWAY) {
-            detectedTip = 1;
-        }
-        else {
-            detectedTip = -1;
-        }
-    }
 
     // LIMELIGHT CLASSIFIER
 
