@@ -5,29 +5,23 @@ import com.qualcomm.robotcore.eventloop.opmode.TeleOp;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorEx;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.util.Range;
 
 @TeleOp
 public class coach_flywheel_tuning extends OpMode {
-
-    // goBILDA 5000-0002-4008: 28 ticks per motor revolution.
-    // Assumes each flywheel is driven directly at a 1:1 ratio.
+    // Direct-drive goBILDA 5000-0002-4008: 28 ticks per flywheel revolution.
     private static final double TICKS_PER_REV = 28.0;
-    private static final int RPM_STEP = 100;
-    private static final int MAX_RPM = 6000;
+    private static final int STEP_TPS = 100;
+    private static final int MAX_TPS = 2800; // 6000 RPM at 28 ticks/rev.
+    private static final String CONTROLS =
+            "B: stop flywheels | X: start transfer | Y: stop transfer";
 
     private DcMotorEx pollenShooter;
     private DcMotorEx nectarShooter;
     private DcMotor transfer;
 
-    private int pollenTargetRpm = 0;
-    private int nectarTargetRpm = 0;
-    private boolean transferRunning = false;
-
-    private boolean previousUp = false;
-    private boolean previousDown = false;
-    private boolean previousRight = false;
-    private boolean previousLeft = false;
-    private boolean previousX = false;
+    private int pollenTargetTps = 0;
+    private int nectarTargetTps = 0;
 
     @Override
     public void init() {
@@ -44,10 +38,10 @@ public class coach_flywheel_tuning extends OpMode {
         transfer.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
         telemetry.setMsTransmissionInterval(100);
-        telemetry.addLine("Ready. Both flywheel targets start at 0 RPM.");
-        telemetry.addLine("D-pad up/down: pollen +/-100 RPM");
-        telemetry.addLine("D-pad right/left: nectar +/-100 RPM");
-        telemetry.addLine("X: start transfer | B: stop everything");
+        telemetry.addLine("Ready. Both flywheel targets start at 0 ticks/s.");
+        telemetry.addData("D-pad up/down", "Pollen +/- %d ticks/s", STEP_TPS);
+        telemetry.addData("D-pad right/left", "Nectar +/- %d ticks/s", STEP_TPS);
+        telemetry.addLine(CONTROLS);
         telemetry.update();
     }
 
@@ -55,76 +49,55 @@ public class coach_flywheel_tuning extends OpMode {
         motor.setDirection(DcMotorSimple.Direction.REVERSE);
         motor.setPower(0);
         motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
-        motor.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
         motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
     }
 
     @Override
-    public void loop() {
-        // Read buttons once so each press changes the target only once.
-        boolean up = gamepad1.dpad_up;
-        boolean down = gamepad1.dpad_down;
-        boolean right = gamepad1.dpad_right;
-        boolean left = gamepad1.dpad_left;
-        boolean x = gamepad1.x;
-        boolean b = gamepad1.b;
-
-        // B takes priority over every other control.
-        if (b) {
-            pollenTargetRpm = 0;
-            nectarTargetRpm = 0;
-            transferRunning = false;
-        } else {
-            if (up && !previousUp) pollenTargetRpm += RPM_STEP;
-            if (down && !previousDown) pollenTargetRpm -= RPM_STEP;
-            if (right && !previousRight) nectarTargetRpm += RPM_STEP;
-            if (left && !previousLeft) nectarTargetRpm -= RPM_STEP;
-
-            pollenTargetRpm = Math.max(0, Math.min(MAX_RPM, pollenTargetRpm));
-            nectarTargetRpm = Math.max(0, Math.min(MAX_RPM, nectarTargetRpm));
-
-            // Press X once to keep transfer running until B is pressed.
-            if (x && !previousX) transferRunning = true;
-        }
-
-        applyFlywheelRpm(pollenShooter, pollenTargetRpm);
-        applyFlywheelRpm(nectarShooter, nectarTargetRpm);
-        transfer.setPower(transferRunning ? 1.0 : 0.0);
-
-        telemetry.addData("Pollen target RPM", pollenTargetRpm);
-        telemetry.addData(
-                "Pollen actual RPM", ticksPerSecondToRpm(pollenShooter.getVelocity())
-        );
-
-        telemetry.addData("Nectar target RPM", nectarTargetRpm);
-        telemetry.addData(
-                "Nectar actual RPM",
-                ticksPerSecondToRpm(nectarShooter.getVelocity())
-        );
-
-        // getPower() reports the applied power setting, not measured shaft power.
-        telemetry.addData(
-                "Transfer power setting",
-                transfer.getPower() * 100.0
-        );
-
-        telemetry.addLine("X: start transfer | B: stop everything");
-        telemetry.update();
-
-        previousUp = up;
-        previousDown = down;
-        previousRight = right;
-        previousLeft = left;
-        previousX = x;
+    public void start() {
+        gamepad1.resetEdgeDetection();
     }
 
-    private void applyFlywheelRpm(DcMotorEx motor, int targetRpm) {
-        if (targetRpm == 0) {
+    @Override
+    public void loop() {
+        if (gamepad1.dpadUpWasPressed()) pollenTargetTps += STEP_TPS;
+        if (gamepad1.dpadDownWasPressed()) pollenTargetTps -= STEP_TPS;
+        if (gamepad1.dpadRightWasPressed()) nectarTargetTps += STEP_TPS;
+        if (gamepad1.dpadLeftWasPressed()) nectarTargetTps -= STEP_TPS;
+
+        if (gamepad1.b) {
+            pollenTargetTps = 0;
+            nectarTargetTps = 0;
+        }
+
+        pollenTargetTps = Range.clip(pollenTargetTps, 0, MAX_TPS);
+        nectarTargetTps = Range.clip(nectarTargetTps, 0, MAX_TPS);
+        applyFlywheelVelocity(pollenShooter, pollenTargetTps);
+        applyFlywheelVelocity(nectarShooter, nectarTargetTps);
+
+        if (gamepad1.xWasPressed() && !gamepad1.y) {
+            transfer.setPower(1.0);
+        } else if (gamepad1.y) {
+            transfer.setPower(0);
+        }
+
+        reportFlywheel("Pollen", pollenTargetTps, pollenShooter.getVelocity());
+        reportFlywheel("Nectar", nectarTargetTps, nectarShooter.getVelocity());
+        telemetry.addData("Transfer power setting", "%.0f%%", transfer.getPower() * 100.0);
+        telemetry.addLine(CONTROLS);
+        telemetry.update();
+    }
+
+    private void applyFlywheelVelocity(DcMotorEx motor, int targetTps) {
+        if (targetTps == 0) {
             motor.setPower(0);
         } else {
-            // FTC setVelocity() takes encoder ticks per second.
-            motor.setVelocity(targetRpm * TICKS_PER_REV / 60.0);
+            motor.setVelocity(targetTps);
         }
+    }
+
+    private void reportFlywheel(String name, int targetTps, double actualTps) {
+        telemetry.addData(name + " target", "%d ticks/s | %.0f RPM", targetTps, ticksPerSecondToRpm(targetTps));
+        telemetry.addData(name + " actual", "%.1f ticks/s | %.0f RPM", actualTps, ticksPerSecondToRpm(actualTps));
     }
 
     private double ticksPerSecondToRpm(double ticksPerSecond) {
@@ -133,9 +106,6 @@ public class coach_flywheel_tuning extends OpMode {
 
     @Override
     public void stop() {
-        pollenTargetRpm = 0;
-        nectarTargetRpm = 0;
-        transferRunning = false;
         pollenShooter.setPower(0);
         nectarShooter.setPower(0);
         transfer.setPower(0);
