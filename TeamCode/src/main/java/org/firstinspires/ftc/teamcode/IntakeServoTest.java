@@ -11,16 +11,15 @@ public class IntakeServoTest extends OpMode {
     private Servo leftIntakeS;
     private Servo rightIntakeS;
 
-    private final double UP = 0.0;
-    private final double DOWN = 0.5;
+    private double leftPosition = 0.0;
+    private double rightPosition = 0.0;
 
-    // Jiggle settings
-    private final double JIGGLE_DISTANCE = 0.015;
-    private final long JIGGLE_INTERVAL = 100;
+    private final double INCREMENT = 0.1;
 
-    private double normalPosition = UP;
-    private long lastJiggleTime = 0;
-    private boolean jiggleDirection = false;
+    private boolean lastUp = false;
+    private boolean lastDown = false;
+    private boolean lastRight = false;
+    private boolean lastLeft = false;
 
     @Override
     public void init() {
@@ -28,50 +27,40 @@ public class IntakeServoTest extends OpMode {
         leftIntakeS = hardwareMap.get(Servo.class, "leftIntakeS");
         rightIntakeS = hardwareMap.get(Servo.class, "rightIntakeS");
 
-        leftIntakeS.setPosition(UP);
-        rightIntakeS.setPosition(UP);
+        leftIntakeS.setPosition(leftPosition);
+        rightIntakeS.setPosition(rightPosition);
     }
 
     @Override
     public void loop() {
 
-        // Normal movement
-        if (gamepad1.right_bumper) {
-            normalPosition = UP;
+        if (gamepad1.dpad_up && !lastUp) {
+            leftPosition += INCREMENT;
         }
 
-        if (gamepad1.left_bumper) {
-            normalPosition = DOWN;
+        if (gamepad1.dpad_down && !lastDown) {
+            leftPosition -= INCREMENT;
         }
 
-        // Rapid small-range jiggle
-        if (gamepad1.a) {
-
-            if (System.currentTimeMillis() - lastJiggleTime
-                    >= JIGGLE_INTERVAL) {
-
-                jiggleDirection = !jiggleDirection;
-                lastJiggleTime = System.currentTimeMillis();
-            }
-
-            double jigglePosition = normalPosition +
-                    (jiggleDirection ? JIGGLE_DISTANCE : 0);
-
-            jigglePosition = Math.max(0.0,
-                    Math.min(1.0, jigglePosition));
-
-            leftIntakeS.setPosition(jigglePosition);
-            rightIntakeS.setPosition(jigglePosition);
-
-        } else {
-
-            leftIntakeS.setPosition(normalPosition);
-            rightIntakeS.setPosition(normalPosition);
+        if (gamepad1.dpad_right && !lastRight) {
+            rightPosition += INCREMENT;
         }
 
-        telemetry.addData("Normal Position", normalPosition);
-        telemetry.addData("Jiggle Active", gamepad1.a);
-        telemetry.addData("Jiggle Distance", JIGGLE_DISTANCE);
+        if (gamepad1.dpad_left && !lastLeft) {
+            rightPosition -= INCREMENT;
+        }
+
+        leftIntakeS.setPosition(leftPosition);
+        rightIntakeS.setPosition(rightPosition);
+
+        lastUp = gamepad1.dpad_up;
+        lastDown = gamepad1.dpad_down;
+        lastRight = gamepad1.dpad_right;
+        lastLeft = gamepad1.dpad_left;
+
+        telemetry.addLine("===== INTAKE SERVO TEST =====");
+        telemetry.addData("Left Servo Position", leftPosition);
+        telemetry.addData("Right Servo Position", rightPosition);
 
         telemetry.update();
     }
