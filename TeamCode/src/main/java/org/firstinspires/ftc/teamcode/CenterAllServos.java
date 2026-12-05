@@ -18,7 +18,7 @@ public class CenterAllServos extends OpMode {
     public void init() {
         leftIntakeS = hardwareMap.get(Servo.class, "leftIntakeS");
         rightIntakeS = hardwareMap.get(Servo.class, "rightIntakeS");
-        turret = hardwareMap.get(Servo.class, "turret");
+        turret = hardwareMap.get(Servo.class, "turretTurner");
         pollenHood = hardwareMap.get(Servo.class, "pollenHood");
         nectarHood = hardwareMap.get(Servo.class, "nectarHood");
 
