@@ -95,7 +95,7 @@ public class TurretShooterTeleOp extends OpMode {
         int jog = direction(gamepad2.right_bumper, gamepad2.left_bumper);
         if (jog != lastJog) jogTimer.reset();
         lastJog = jog;
-        transfer.setPower(jogTimer.seconds() < 0.5 ? jog * 0.30 : 0);
+        transfer.setPower(jogTimer.seconds() < 1 ? jog * 0.30 : 0);
 
         telemetry.addData("Shooter control", status);
         telemetry.addData("Pollen command / measured", "%d / %.0f ticks/s", pollenSpeed, pollen.getVelocity());
