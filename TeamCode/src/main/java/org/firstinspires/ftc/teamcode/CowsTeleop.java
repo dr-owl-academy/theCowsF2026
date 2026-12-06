@@ -14,8 +14,8 @@ import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 @TeleOp(name = "Cows BioBuzz TeleOp", group = "Cows")
 public class CowsTeleop extends OpMode {
-    private static final double SLAP_DOWN = 0.67;
-    private static final double SLAP_UP = 1.00;
+    private static final double SLAP_DOWN = 0.32;
+    private static final double SLAP_UP = 0.95;
     private static final double JIGGLE_STEP = 0.005;
     private static final double JIGGLE_SECONDS = 0.20;
     private static final double HOOD_STEP = 0.0185;

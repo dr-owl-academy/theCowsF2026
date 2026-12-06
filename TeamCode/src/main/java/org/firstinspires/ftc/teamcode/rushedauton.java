@@ -1,150 +1,88 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.pedropathing.follower.Follower;
-import com.pedropathing.geometry.BezierLine;
-import com.pedropathing.geometry.Pose;
-import com.pedropathing.paths.PathChain;
 import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
-import com.qualcomm.robotcore.eventloop.opmode.OpMode;
+import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
+import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
-import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
+@Autonomous(name = "red auton - encoders only")
+public class rushedauton extends LinearOpMode {
 
-@Autonomous(name = "red auton")
-public class rushedauton extends OpMode {
+    private DcMotor frontLeft, frontRight, backLeft, backRight;
 
-    private DcMotor testMotor;
-
-    // Finite state machine states.
-    private enum AutoState {
-        DRIVETOFIRSTPOINT,
-        WAIT_FOR_PATH,
-        DRIVE_TO_FINAL,
-        WAIT_FOR_PATH2,
-        COMPLETE
-    }
-
-    private Follower follower;
-
-    //use PathChain for each path segment
-    private PathChain firstpatht;
-    private PathChain secondpath;
-
-
-
-    // Starting FSM state.
-    private AutoState autoState = AutoState.DRIVETOFIRSTPOINT;
-
-
-
+    // Adjust these two values if using different motors or wheel sizes
+    static final double TICKS_PER_REV = 537.7;    // goBILDA 312 RPM motor
+    static final double WHEEL_DIAMETER = 3.78;    // 96mm wheel in inches
+    static final double TICKS_PER_INCH = TICKS_PER_REV / (WHEEL_DIAMETER * Math.PI);
 
     @Override
-    public void init() {
+    public void runOpMode() {
+        // 1. Initialize motors (update names in quotes to match your Driver Hub config)
+        frontLeft  = hardwareMap.get(DcMotor.class, "frontLeft");
+        frontRight = hardwareMap.get(DcMotor.class, "frontRight");
+        backLeft   = hardwareMap.get(DcMotor.class, "backLeft");
+        backRight  = hardwareMap.get(DcMotor.class, "backRight");
 
+        // 2. Reverse left-side motors so positive power moves forward
+        frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
+        backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
 
+        // 3. Brake when stopped so the robot doesn't coast past 24 inches
+        frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
+        backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        follower = Constants.createFollower(hardwareMap);
-
-        follower.setStartingPose(new Pose(48,9));
-
-        // Reduced power for initial testing.
-        follower.setMaxPower(0.5);
-
-        buildPath();
-
-        telemetry.addLine("Autonomous ready");
+        telemetry.addLine("Ready - No Pinpoint needed");
         telemetry.update();
+
+        waitForStart();
+
+        if (opModeIsActive()) {
+            // Drive forward 24 inches at 50% speed
+            driveInches(24.0, 0.5);
+        }
     }
 
-    @Override
-    public void loop() {
+    private void driveInches(double inches, double speed) {
+        int targetTicks = (int) Math.round(inches * TICKS_PER_INCH);
 
-        // Pedro must update every loop.
-        follower.update();
+        // Reset encoders to 0
+        frontLeft.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        frontRight.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        backLeft.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        backRight.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
 
-        // Update the autonomous FSM.
-        autonomousPathUpdate();
+        // Set target distance
+        frontLeft.setTargetPosition(targetTicks);
+        frontRight.setTargetPosition(targetTicks);
+        backLeft.setTargetPosition(targetTicks);
+        backRight.setTargetPosition(targetTicks);
 
-        Pose currentPose = follower.getPose();
+        // Switch to RUN_TO_POSITION
+        frontLeft.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        frontRight.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        backLeft.setMode(DcMotor.RunMode.RUN_TO_POSITION);
+        backRight.setMode(DcMotor.RunMode.RUN_TO_POSITION);
 
-        telemetry.addData("X", currentPose.getX());
+        // Apply motor power
+        frontLeft.setPower(speed);
+        frontRight.setPower(speed);
+        backLeft.setPower(speed);
+        backRight.setPower(speed);
 
-        telemetry.addData("Y", currentPose.getY());
-
-        telemetry.addData("Heading", Math.toDegrees(currentPose.getHeading()));
-
-        telemetry.addData("State", autoState);
-
-        if (autoState == AutoState.COMPLETE) {
-
-            telemetry.addLine("Autonomous complete");
+        // Wait until all motors reach the target
+        while (opModeIsActive() &&
+                (frontLeft.isBusy() && frontRight.isBusy() && backLeft.isBusy() && backRight.isBusy())) {
+            telemetry.addData("Target Ticks", targetTicks);
+            telemetry.addData("Current Pos", frontLeft.getCurrentPosition());
+            telemetry.update();
         }
 
-        telemetry.update();
-    }
-
-
-    @Override
-    public void stop() {
-    }
-
-    // Builds all PathChains used by this autonomous.
-    private void buildPath() {
-
-        firstpatht = follower.pathBuilder()
-                .addPath(new BezierLine(new Pose(48,9), new Pose(16.55,55.32)))
-                .setConstantHeadingInterpolation(Math.toRadians(90))
-                .build();
-        secondpath = follower.pathBuilder()
-                .addPath(new BezierLine(new Pose(16.55,55.32),new Pose(10,96.93)))
-                .setLinearHeadingInterpolation(Math.toRadians(90), Math.toRadians(180))
-                .build();
-
-
-
-
-    }
-
-    // Updates the autonomous finite state machine.
-    private void autonomousPathUpdate() {
-
-        switch (autoState) {
-
-            case DRIVETOFIRSTPOINT:
-                // Turn in place from 90 degrees to 0 degrees.
-                follower.followPath(firstpatht,true);
-
-                break;
-
-            case WAIT_FOR_PATH:
-                // Wait for the turn to finish.
-                if (!follower.isBusy()) {
-                    autoState = AutoState.DRIVE_TO_FINAL;
-                }
-                break;
-
-            case DRIVE_TO_FINAL:
-                /* Start driving to the target.
-                 * true tells Pedro to hold the final pose.
-                 */
-                follower.followPath(secondpath, true);
-                testMotor.setPower(1);
-                autoState = AutoState.WAIT_FOR_PATH2;
-                break;
-
-            case WAIT_FOR_PATH2:
-                // Wait for the driving path to finish.
-                if (!follower.isBusy()) {
-                    autoState = AutoState.COMPLETE;
-
-                }
-                break;
-
-
-
-            case COMPLETE:
-                break;
-        }
+        // Stop motors
+        frontLeft.setPower(0);
+        frontRight.setPower(0);
+        backLeft.setPower(0);
+        backRight.setPower(0);
     }
 }
-
