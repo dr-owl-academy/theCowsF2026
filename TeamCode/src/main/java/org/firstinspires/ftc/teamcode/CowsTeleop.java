@@ -19,8 +19,8 @@ public class CowsTeleop extends OpMode {
     private static final double JIGGLE_STEP = 0.005;
     private static final double JIGGLE_SECONDS = 0.20;
     private static final double HOOD_STEP = 0.0185;
-    private static final double TURRET_STEP = 0.0031;
-    private static final int SPEED_STEP = 100; // ticks/s
+    private static final double TURRET_STEP = 0.0062;
+    private static final int SPEED_STEP = 200; // ticks/s
 
     private Follower follower;
     private DcMotor intake, transfer;
@@ -31,7 +31,8 @@ public class CowsTeleop extends OpMode {
     private final ElapsedTime jiggleTimer = new ElapsedTime();
     private double slapTarget = SLAP_UP;
     private double pollenPos = 0.5, nectarPos = 0.5, turretPos = 0.5;
-    private int pollenTps, nectarTps;
+    private int pollenTps = 2333; // About 5000 RPM
+    private int nectarTps = 1733; // About 3714 RPM
 
     @Override
     public void init() {
@@ -78,7 +79,7 @@ public class CowsTeleop extends OpMode {
     @Override
     public void loop() {
         drive();
-        intake.setPower(triggerPower(gamepad1.right_trigger, gamepad1.left_trigger));
+        intake.setPower(0.70 * (gamepad1.right_trigger - gamepad1.left_trigger));
         transfer.setPower(triggerPower(gamepad2.right_trigger, gamepad2.left_trigger));
         updateSlapdown();
         updateAimControls();
@@ -94,6 +95,7 @@ public class CowsTeleop extends OpMode {
         if (autoAimRequested) telemetry.addLine("Auto-aim pending. Use manual aim.");
         telemetry.update();
     }
+
     private void drive() {
         if (gamepad1.b != holding) {
             holding = gamepad1.b;
