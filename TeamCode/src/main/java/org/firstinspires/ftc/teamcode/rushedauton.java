@@ -11,7 +11,7 @@ import com.qualcomm.robotcore.hardware.DcMotor;
 import org.firstinspires.ftc.teamcode.pedroPathing.Constants;
 
 @Autonomous(name = "red auton")
-public class rushedautonpath extends OpMode {
+public class rushedauton extends OpMode {
 
     private DcMotor testMotor;
 
