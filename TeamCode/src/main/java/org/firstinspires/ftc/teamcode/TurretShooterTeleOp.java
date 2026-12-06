@@ -24,12 +24,11 @@ public class TurretShooterTeleOp extends OpMode {
     // Pedro field coordinates in inches. Audience is at y=0, blue is at x=144.
     static final double MID = 72, SIDE_X = 12.75, END_Y = 15.77, MOUTH_Z = 59.55;
 
-    // Floor-to-ball-center release heights in inches, when measured.
+    // Optional floor-to-ball-center release heights in inches.
     static final double POLLEN_RELEASE_HEIGHT = Double.NaN;
     static final double NECTAR_RELEASE_HEIGHT = Double.NaN;
 
-
-    // CAD millimeters, +forward/+left. Robot center to pivot, then pivot to exit.
+    // CAD millimeters: +forward/+left. Center to pivot, then pivot to exit.
     private final Launcher pollenLayout =
             new Launcher("pollen", -135.31, -92, 16.22237, -91.37108);
     private final Launcher nectarLayout =
@@ -64,6 +63,7 @@ public class TurretShooterTeleOp extends OpMode {
     private SharedPreferences cal;
 
     private boolean blue = true, poseConfirmed, autoSpeed;
+
     private final MatchPress trimUpButton = new MatchPress(), trimDownButton = new MatchPress();
     private final MatchPress jiggleButton = new MatchPress(), confirmButton = new MatchPress();
     private final MatchPress nectarDownButton = new MatchPress(), nectarUpButton = new MatchPress();
@@ -72,7 +72,7 @@ public class TurretShooterTeleOp extends OpMode {
     private final MatchPress nearButton = new MatchPress(), farButton = new MatchPress();
     private final MatchPress revButton = new MatchPress();
 
-    // Upright end: -1 audience, +1 scoring, 0 unknown.
+    // Selected end: -1 audience, +1 scoring, 0 unknown.
     private int up, pSpeed, nSpeed, pMax, nMax;
     private double t = .5, ph = .5, nh = .5;
     private String message = "";
@@ -165,15 +165,9 @@ public class TurretShooterTeleOp extends OpMode {
 
     @Override
     public void init_loop() {
-        if (gamepad2.dpad_left) blue = true;
-        if (gamepad2.dpad_right) blue = false;
-
-        selectEnd(gamepad2.leftStickButtonWasPressed(), gamepad2.rightStickButtonWasPressed());
-
-        telemetry.addData("Alliance: G2 left blue / right red", blue ? "Blue" : "Red");
-        telemetry.addData("Upright hive end", endStatus());
-
+        telemetry.addLine("Automatic target: nearest opening by field quarter.");
         prepareDrive(false);
+
         if (drive == null) {
             telemetry.addData("Pinpoint", odo.getDeviceStatus());
             telemetry.addLine("Keep the robot still while Pinpoint starts.");
@@ -191,7 +185,7 @@ public class TurretShooterTeleOp extends OpMode {
         }
 
         if (gamepad1.xWasPressed() && ready) {
-            // Practice seed only: tracking center at (120,120), nose toward +X.
+            // Practice only: robot tracking center at (120,120), nose toward +X.
             pendingPose = null;
             drive.setPose(new Pose(120, 120, 0));
             drive.updatePose();
@@ -208,7 +202,9 @@ public class TurretShooterTeleOp extends OpMode {
                 p.getX(), p.getY(), Math.toDegrees(p.getHeading()));
         telemetry.addData("Pinpoint / pose confirmed", "%s / %s",
                 odo.getDeviceStatus(), poseConfirmed);
-        if (pendingPose != null) telemetry.addLine("Waiting to verify restored field pose.");
+        if (pendingPose != null) {
+            telemetry.addLine("Waiting to verify restored field pose.");
+        }
         telemetry.addData("Slapdown connections L / R", "%s / %s",
                 leftSlap.getConnectionInfo(), rightSlap.getConnectionInfo());
         telemetry.addLine("G1 A confirms displayed field pose. G1 X seeds ONLY at (120,120,0).");
@@ -268,7 +264,8 @@ public class TurretShooterTeleOp extends OpMode {
                 gamepad2.leftStickButtonWasPressed(), gamepad2.left_stick_button);
         boolean r3 = farButton.pressed(
                 gamepad2.rightStickButtonWasPressed(), gamepad2.right_stick_button);
-        selectEnd(l3, r3);
+
+        selectNearestOpening(x, y, poseReady);
 
         if (gamepad1.yWasPressed()) {
             selected = selected == pollenLayout ? nectarLayout : pollenLayout;
@@ -332,13 +329,12 @@ public class TurretShooterTeleOp extends OpMode {
         } else if (rev || autoSpeed) {
             double ps = mix(pollenLayout, "speed", pf);
             double ns = mix(nectarLayout, "speed", nf);
-
             pSpeed = ps > 0 && ps <= pMax ? (int) Math.round(ps) : 0;
             nSpeed = ns > 0 && ns <= nMax ? (int) Math.round(ns) : 0;
             autoSpeed = pSpeed > 0 || nSpeed > 0;
 
             if (!autoSpeed) {
-                message = "Auto speed stopped: check pose, up end, side and taught range";
+                message = "Auto speed stopped: check pose, open side and taught range";
             }
         }
 
@@ -377,13 +373,12 @@ public class TurretShooterTeleOp extends OpMode {
                 slapUp ? "Up" : "Down", slapPhase);
         telemetry.addData("Intake down preset", "%.2f | G1 hold LB + tap down/up", slapDown);
         telemetry.addData("Slapdown command (both)", "%.3f", slapCommand);
-
-        // This row is rebuilt each loop. Clear the previous copy on refresh.
         telemetry.addData("Slapdown ports / PWM",
                         () -> "L " + portStatus(leftSlap) + " | R " + portStatus(rightSlap))
                 .setRetained(false);
 
-        telemetry.addData("Robot quarter", poseConfirmed ? quarter(x, y) : "Unknown");
+        telemetry.addData("Robot quarter / nearest opening by XY",
+                poseConfirmed ? quarter(x, y) : "Unknown");
         telemetry.addData("Pose", "%.1f, %.1f, %.0f deg | confirmed %s",
                 x, y, Math.toDegrees(h), poseConfirmed);
         if (!poseConfirmed) {
@@ -392,7 +387,7 @@ public class TurretShooterTeleOp extends OpMode {
                     : "Waiting for a valid Pinpoint field pose.");
         }
 
-        telemetry.addData("Own hive", "%s | %s", blue ? "Blue" : "Red", endStatus());
+        telemetry.addData("Nearest hive opening", endStatus());
         telemetry.addData("Shared turn servo: G1 Y switches launcher", selected.name);
         if (up != 0 && poseConfirmed) {
             showLayout(pollenLayout, pf);
@@ -405,13 +400,20 @@ public class TurretShooterTeleOp extends OpMode {
         telemetry.update();
     }
 
-    private void selectEnd(boolean audience, boolean scoring) {
-        if (!gamepad2.y && audience != scoring) up = audience ? -1 : 1;
+    private void selectNearestOpening(double x, double y, boolean poseReady) {
+        if (!poseReady || !poseConfirmed) {
+            up = 0;
+            return;
+        }
+
+        // Left/right selects the hive. Audience/scoring half selects its end.
+        blue = x >= MID;
+        up = y >= MID ? 1 : -1;
     }
 
     private String endStatus() {
-        if (up == 0) return "Choose upright end: G2 L3 audience / R3 scoring";
-        return up < 0 ? "Audience up" : "Scoring up";
+        if (up == 0) return "Waiting for confirmed field position";
+        return (blue ? "Blue / " : "Red / ") + (up < 0 ? "Audience end" : "Scoring end");
     }
 
     private String aimStatus(boolean poseReady, double a1, double pos1,
@@ -420,8 +422,11 @@ public class TurretShooterTeleOp extends OpMode {
         if (!poseReady) return "Missing field pose | check coordinates in INIT";
         if (!poseConfirmed) return "Check displayed field pose, then tap G1 X";
         if (up == 0) return endStatus();
-        if (!Double.isFinite(selected.yaw)) return "Too close to the opening | move chassis back";
-        if (!selected.usable) return "On closed side | check chosen end and robot position";
+
+        if (!Double.isFinite(selected.yaw)) {
+            return "Too close to the opening | move chassis back";
+        }
+        if (!selected.usable) return "On closed side of nearest opening | reposition chassis";
 
         if (!Double.isFinite(a1) || !Double.isFinite(pos1)) {
             return "Aim with G2 bumpers, release A and click G1 L3 to save point 1";
@@ -499,7 +504,7 @@ public class TurretShooterTeleOp extends OpMode {
             slapPhase = SlapPhase.PRESET;
         }
 
-        // While down, hold G1 LB and tap D-pad down/up to adjust and save.
+        // Hold G1 LB and tap D-pad down/up to adjust and save the lowered position.
         if (!slapUp && trim != 0) {
             double next = limit((Math.round(slapDown * 100) + trim) / 100.0, 0, SLAP_UP);
             if (Math.abs(next - slapDown) > .0001) {
@@ -571,7 +576,7 @@ public class TurretShooterTeleOp extends OpMode {
 
     private void saveShot(boolean near, double hood, int speed) {
         if (!selected.usable || speed <= 0) {
-            message = "Check pose, up end and " + selected.name + " manual wheel speed";
+            message = "Check pose, opening and " + selected.name + " manual wheel speed";
             return;
         }
 
@@ -631,6 +636,7 @@ public class TurretShooterTeleOp extends OpMode {
             double c = Math.cos(heading), s = Math.sin(heading);
             double pivotX = x + c * pivotForward - s * pivotLeft;
             double pivotY = y + s * pivotForward + c * pivotLeft;
+
             double dx = MID + (blue ? SIDE_X : -SIDE_X) - pivotX;
             double dy = MID + up * END_Y - pivotY;
             double distance = Math.hypot(dx, dy);
