@@ -18,9 +18,9 @@ public class TurretZero extends LinearOpMode {
             return;
         }
 
-        turret.setPosition(0.0);
+        turret.setPosition(0.5);
 
-        telemetry.addLine("Turret commanded to position 0.");
+        telemetry.addLine("Turret commanded to position 0.5");
         telemetry.update();
 
         while (opModeIsActive()) {
