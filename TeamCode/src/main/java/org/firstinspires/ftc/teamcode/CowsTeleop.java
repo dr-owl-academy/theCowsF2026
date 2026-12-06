@@ -31,7 +31,7 @@ public class CowsTeleop extends OpMode {
     private final ElapsedTime jiggleTimer = new ElapsedTime();
     private double slapTarget = SLAP_UP;
     private double pollenPos = 0.5, nectarPos = 0.5, turretPos = 0.5;
-    private int pollenTps = 2333; // About 5000 RPM
+    private int pollenTps = 2400; // About 5000 RPM
     private int nectarTps = 1733; // About 3714 RPM
 
     @Override
