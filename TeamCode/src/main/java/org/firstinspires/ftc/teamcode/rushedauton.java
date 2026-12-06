@@ -4,18 +4,13 @@ import com.qualcomm.robotcore.eventloop.opmode.Autonomous;
 import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
-@Autonomous(name = "red auton - encoders only")
+@Autonomous(name = "red auton - timed")
 public class rushedauton extends LinearOpMode {
 
     private DcMotor leftFront, rightFront, leftBack, rightBack;
-
-    // --- ENCODER MATH CONSTANTS ---
-    // 537.7 ticks/rev = goBILDA 312 RPM (19.2:1) motor
-    // 3.78 inches = 96mm wheel diameter
-    static final double TICKS_PER_REV = 537.7;
-    static final double WHEEL_DIAMETER = 3.78;
-    static final double TICKS_PER_INCH = TICKS_PER_REV / (WHEEL_DIAMETER * Math.PI);
+    private ElapsedTime runtime = new ElapsedTime();
 
     @Override
     public void runOpMode() {
@@ -29,58 +24,39 @@ public class rushedauton extends LinearOpMode {
         leftFront.setDirection(DcMotorSimple.Direction.REVERSE);
         leftBack.setDirection(DcMotorSimple.Direction.REVERSE);
 
-        // 3. Brake when stopped so the robot holds its position
+        // 3. Set BRAKE mode so the robot stops immediately when power cuts
         leftFront.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         rightFront.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         leftBack.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         rightBack.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        telemetry.addLine("Ready - Press Play to drive 24 inches");
+        telemetry.addLine("Ready - Timed Mode");
         telemetry.update();
 
         waitForStart();
 
         if (opModeIsActive()) {
-            driveInches(24.0, 0.4);
+            // Drive forward at 0.4 power for 0.25 seconds.
+            // Change 0.25 to a higher number (e.g., 1.2) to reach 24 inches.
+            driveTime(4.75, 0.15);
         }
     }
 
-    private void driveInches(double inches, double speed) {
-        int targetTicks = (int) Math.round(inches * TICKS_PER_INCH);
+    private void driveTime(double seconds, double power) {
+        runtime.reset();
 
-        // Reset encoders to 0
-        leftFront.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        rightFront.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        leftBack.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        rightBack.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+        // Run motors while the timer is less than the requested seconds
+        while (opModeIsActive() && runtime.seconds() < seconds) {
+            leftFront.setPower(power);
+            rightFront.setPower(power);
+            leftBack.setPower(power);
+            rightBack.setPower(power);
 
-        // Set target distance
-        leftFront.setTargetPosition(targetTicks);
-        rightFront.setTargetPosition(targetTicks);
-        leftBack.setTargetPosition(targetTicks);
-        rightBack.setTargetPosition(targetTicks);
-
-        // Switch to RUN_TO_POSITION
-        leftFront.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        rightFront.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        leftBack.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        rightBack.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-
-        // Apply motor power
-        leftFront.setPower(speed);
-        rightFront.setPower(speed);
-        leftBack.setPower(speed);
-        rightBack.setPower(speed);
-
-        // Wait until the motors reach the target
-        while (opModeIsActive() && leftFront.isBusy() && rightFront.isBusy()) {
-            telemetry.addData("Target Ticks", targetTicks);
-            telemetry.addData("LF / RF", leftFront.getCurrentPosition() + " / " + rightFront.getCurrentPosition());
-            telemetry.addData("LB / RB", leftBack.getCurrentPosition() + " / " + rightBack.getCurrentPosition());
+            telemetry.addData("Elapsed Time (s)", runtime.seconds());
             telemetry.update();
         }
 
-        // Stop motors
+        // Stop all motors
         leftFront.setPower(0);
         rightFront.setPower(0);
         leftBack.setPower(0);
