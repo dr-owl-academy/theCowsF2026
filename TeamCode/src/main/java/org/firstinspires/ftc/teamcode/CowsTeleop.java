@@ -27,7 +27,7 @@ public class CowsTeleop extends OpMode {
     private DcMotorEx pollenShooter, nectarShooter;
     private Servo leftIntakeS, rightIntakeS, pollenHood, nectarHood, turretTurner;
 
-    private boolean holding, flywheelsOn, jiggling, autoAimRequested;
+    private boolean holding, flywheelsOn, flywheelReversed, jiggling, autoAimRequested;
     private final ElapsedTime jiggleTimer = new ElapsedTime();
     private double slapTarget = SLAP_UP;
     private double pollenPos = 0.5, nectarPos = 0.5, turretPos = 0.5;
@@ -54,7 +54,7 @@ public class CowsTeleop extends OpMode {
         for (DcMotorEx motor : new DcMotorEx[]{pollenShooter, nectarShooter}) {
             motor.setDirection(Direction.REVERSE);
             motor.setPower(0);
-            motor.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+            motor.setMode(DcMotorEx.RunMode.RUN_USING_ENCODER);
             motor.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.FLOAT);
         }
 
@@ -65,6 +65,13 @@ public class CowsTeleop extends OpMode {
         pollenHood = hardwareMap.get(Servo.class, "pollenHood");
         nectarHood = hardwareMap.get(Servo.class, "nectarHood");
         turretTurner = hardwareMap.get(Servo.class, "turretTurner");
+
+        // Set initial servo positions during init
+        setSlapdown(slapTarget);
+        pollenHood.setPosition(pollenPos);
+        nectarHood.setPosition(nectarPos);
+        turretTurner.setPosition(turretPos);
+
         telemetry.addLine("Ready. Auto-aim is a placeholder.");
     }
 
@@ -72,15 +79,16 @@ public class CowsTeleop extends OpMode {
     public void start() {
         gamepad1.resetEdgeDetection();
         gamepad2.resetEdgeDetection();
-        setSlapdown(slapTarget);
         follower.startTeleopDrive();
     }
 
     @Override
     public void loop() {
         drive();
-        intake.setPower(0.70 * (gamepad1.right_trigger - gamepad1.left_trigger));
+
+        intake.setPower(gamepad1.right_trigger - gamepad1.left_trigger);
         transfer.setPower(triggerPower(gamepad2.right_trigger, gamepad2.left_trigger));
+
         updateSlapdown();
         updateAimControls();
         updateFlywheels();
@@ -89,7 +97,7 @@ public class CowsTeleop extends OpMode {
         telemetry.addData("Slapdown", jiggling ? "Jiggling" : "Manual");
         telemetry.addData("Hood targets", "Pollen %.4f | Nectar %.4f", pollenPos, nectarPos);
         telemetry.addData("Turret target", "%.4f", turretPos);
-        telemetry.addData("Flywheels", flywheelsOn ? "Enabled" : "Off");
+        telemetry.addData("Flywheels", flywheelsOn ? (flywheelReversed ? "Enabled (Reversed)" : "Enabled (Forward)") : "Off");
         reportSpeed("Pollen", pollenTps, pollenShooter.getVelocity());
         reportSpeed("Nectar", nectarTps, nectarShooter.getVelocity());
         if (autoAimRequested) telemetry.addLine("Auto-aim pending. Use manual aim.");
@@ -97,8 +105,8 @@ public class CowsTeleop extends OpMode {
     }
 
     private void drive() {
-        if (gamepad1.b != holding) {
-            holding = gamepad1.b;
+        if (gamepad1.bWasPressed()) {
+            holding = !holding;
             if (holding) follower.holdPoint(follower.getPose());
             else follower.startTeleopDrive();
         }
@@ -110,7 +118,7 @@ public class CowsTeleop extends OpMode {
     }
 
     private double triggerPower(float forward, float reverse) {
-        return (forward > 0.1 ? 1 : 0) - (reverse > 0.1 ? 1 : 0);
+        return Range.clip(forward - reverse, -1.0, 1.0);
     }
 
     private void updateSlapdown() {
@@ -148,7 +156,6 @@ public class CowsTeleop extends OpMode {
         if (gamepad1.dpadRightWasPressed()) nectarPos = stepServo(nectarHood, nectarPos, HOOD_STEP);
         if (gamepad1.dpadLeftWasPressed()) nectarPos = stepServo(nectarHood, nectarPos, -HOOD_STEP);
 
-        // Increasing turret position rotates the shooters counterclockwise.
         if (gamepad2.rightBumperWasPressed()) turretPos = stepServo(turretTurner, turretPos, -TURRET_STEP);
         if (gamepad2.leftBumperWasPressed()) turretPos = stepServo(turretTurner, turretPos, TURRET_STEP);
     }
@@ -165,15 +172,27 @@ public class CowsTeleop extends OpMode {
         if (gamepad2.dpadRightWasPressed()) nectarTps += SPEED_STEP;
         if (gamepad2.dpadLeftWasPressed()) nectarTps = Math.max(0, nectarTps - SPEED_STEP);
 
-        if (gamepad2.xWasPressed()) flywheelsOn = true;
-        if (gamepad2.b) flywheelsOn = false;
+        // Toggle flywheels On/Off with X
+        if (gamepad2.xWasPressed()) {
+            flywheelsOn = !flywheelsOn;
+        }
+
+        // Toggle flywheel direction (Forward/Reverse) with Y
+        if (gamepad2.yWasPressed()) {
+            flywheelReversed = !flywheelReversed;
+        }
+
         setFlywheel(pollenShooter, pollenTps);
         setFlywheel(nectarShooter, nectarTps);
     }
 
     private void setFlywheel(DcMotorEx motor, int targetTps) {
-        if (flywheelsOn && targetTps > 0) motor.setVelocity(targetTps);
-        else motor.setPower(0);
+        if (flywheelsOn && targetTps > 0) {
+            // Apply negative velocity if reversed
+            motor.setVelocity(flywheelReversed ? -targetTps : targetTps);
+        } else {
+            motor.setPower(0);
+        }
     }
 
     private void reportSpeed(String name, int target, double actual) {

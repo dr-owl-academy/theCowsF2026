@@ -5,11 +5,16 @@ import com.qualcomm.robotcore.eventloop.opmode.LinearOpMode;
 import com.qualcomm.robotcore.hardware.DcMotor;
 import com.qualcomm.robotcore.hardware.DcMotorSimple;
 
-@Autonomous(name = "Simple Park Auton", group = "Autonomous")
+@Autonomous(name = "LastDitchBlue", group = "Autonomous")
 public class LastDitchBlue extends LinearOpMode {
 
     private DcMotor leftFront, rightFront, leftBack, rightBack;
-    static final double TICKS_PER_INCH = 45.3;
+
+    // TODO: Link these to your actual odometry encoder motors or tracking class
+    // private DcMotor odoParallel, odoPerpendicular;
+
+    // Conversion factor for your odometry pods (ticks per inch)
+    static final double ODO_TICKS_PER_INCH = 2000.0; // Update to match your pods (e.g., GoBILDA or REV pods)
 
     @Override
     public void runOpMode() {
@@ -21,66 +26,78 @@ public class LastDitchBlue extends LinearOpMode {
         rightFront.setDirection(DcMotorSimple.Direction.REVERSE);
         rightBack.setDirection(DcMotorSimple.Direction.REVERSE);
 
-        resetEncoders();
+        leftFront.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        rightFront.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        leftBack.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
+        rightBack.setMode(DcMotor.RunMode.RUN_USING_ENCODER);
 
-        telemetry.addData("Status", "Ready to Park");
+        telemetry.addData("Status", "Odometry Initialized. Ready.");
         telemetry.update();
 
         waitForStart();
 
         if (opModeIsActive()) {
-            // Calculate diagonal vector ticks (Delta X = 41.61, Delta Y = -89.09)
-            double deltaX = 41.61;
-            double deltaY = -89.09;
+            double targetX = 131.19;
+            double targetY = 23.33;
 
-            int lfTicks = (int) ((deltaY + deltaX) * TICKS_PER_INCH);
-            int rfTicks = (int) ((deltaY - deltaX) * TICKS_PER_INCH);
-            int lbTicks = (int) ((deltaY - deltaX) * TICKS_PER_INCH);
-            int rbTicks = (int) ((deltaY + deltaX) * TICKS_PER_INCH);
+            // Drive loop using live odometry feedback
+            while (opModeIsActive()) {
+                double currentX = getOdometryX();
+                double currentY = getOdometryY();
 
-            // Set targets
-            leftFront.setTargetPosition(leftFront.getCurrentPosition() + lfTicks);
-            rightFront.setTargetPosition(rightFront.getCurrentPosition() + rfTicks);
-            leftBack.setTargetPosition(leftBack.getCurrentPosition() + lbTicks);
-            rightBack.setTargetPosition(rightBack.getCurrentPosition() + rbTicks);
+                double errorX = targetX - currentX;
+                double errorY = targetY - currentY;
+                double distance = Math.hypot(errorX, errorY);
 
-            // Run to position
-            setRunToPosition(0.5);
+                // Stop when within 0.5 inches of the target
+                if (distance < 0.5) {
+                    break;
+                }
 
-            // Wait until the robot finishes moving
-            while (opModeIsActive() && leftFront.isBusy() && rightFront.isBusy()) {
-                telemetry.addData("Status", "Driving to park...");
+                // Simple proportional power scaling based on remaining distance
+                double power = Math.min(0.5, distance * 0.1);
+                power = Math.max(power, 0.15); // Minimum power to overcome friction
+
+                // Calculate direction angle to target
+                double angle = Math.atan2(errorY, errorX);
+
+                // Mecanum wheel power mixing
+                double lfPower = power * (Math.sin(angle) + Math.cos(angle));
+                double rfPower = power * (Math.sin(angle) - Math.cos(angle));
+                double lbPower = power * (Math.sin(angle) - Math.cos(angle));
+                double rbPower = power * (Math.sin(angle) + Math.cos(angle));
+
+                leftFront.setPower(lfPower);
+                rightFront.setPower(rfPower);
+                leftBack.setPower(lbPower);
+                rightBack.setPower(rbPower);
+
+                telemetry.addData("Current X", currentX);
+                telemetry.addData("Current Y", currentY);
+                telemetry.addData("Distance to Target", distance);
                 telemetry.update();
             }
 
-            // Stop motors
-            stopMotors();
+            // Stop all motors upon arrival
+            setMotorPowers(0, 0, 0, 0);
         }
     }
 
-    private void setRunToPosition(double speed) {
-        leftFront.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        rightFront.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        leftBack.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-        rightBack.setMode(DcMotor.RunMode.RUN_TO_POSITION);
-
-        leftFront.setPower(speed);
-        rightFront.setPower(speed);
-        leftBack.setPower(speed);
-        rightBack.setPower(speed);
+    // Replace these methods with how you currently read your odometry encoder ports/values
+    private double getOdometryX() {
+        // Example: return odoPerpendicular.getCurrentPosition() / ODO_TICKS_PER_INCH + 130.91;
+        return 130.91; // Stub starting X
     }
 
-    private void stopMotors() {
-        leftFront.setPower(0);
-        rightFront.setPower(0);
-        leftBack.setPower(0);
-        rightBack.setPower(0);
+    private double getOdometryY() {
+        // Example: return odoParallel.getCurrentPosition() / ODO_TICKS_PER_INCH + 8.52;
+        return 8.52; // Stub starting Y
     }
 
-    private void resetEncoders() {
-        leftFront.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        rightFront.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        leftBack.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
-        rightBack.setMode(DcMotor.RunMode.STOP_AND_RESET_ENCODER);
+    private void setMotorPowers(double lf, double rf, double lb, double rb) {
+        leftFront.setPower(lf);
+        rightFront.setPower(rf);
+        leftBack.setPower(lb);
+        rightBack.setPower(rb);
     }
 }
