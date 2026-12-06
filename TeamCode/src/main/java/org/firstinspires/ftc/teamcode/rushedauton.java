@@ -10,14 +10,16 @@ public class rushedauton extends LinearOpMode {
 
     private DcMotor frontLeft, frontRight, backLeft, backRight;
 
-    // Adjust these two values if using different motors or wheel sizes
-    static final double TICKS_PER_REV = 537.7;    // goBILDA 312 RPM motor
-    static final double WHEEL_DIAMETER = 3.78;    // 96mm wheel in inches
+    // --- ENCODER MATH CONSTANTS ---
+    // Change TICKS_PER_REV if using different motors (e.g., 537.7 for 312 RPM goBILDA)
+    // Change WHEEL_DIAMETER if using different wheel sizes (e.g., 3.78 inches for 96mm wheels)
+    static final double TICKS_PER_REV = 537.7;
+    static final double WHEEL_DIAMETER = 3.78;
     static final double TICKS_PER_INCH = TICKS_PER_REV / (WHEEL_DIAMETER * Math.PI);
 
     @Override
     public void runOpMode() {
-        // 1. Initialize motors (update names in quotes to match your Driver Hub config)
+        // 1. Initialize motors (update names in quotes if your config uses different names)
         frontLeft  = hardwareMap.get(DcMotor.class, "frontLeft");
         frontRight = hardwareMap.get(DcMotor.class, "frontRight");
         backLeft   = hardwareMap.get(DcMotor.class, "backLeft");
@@ -27,24 +29,25 @@ public class rushedauton extends LinearOpMode {
         frontLeft.setDirection(DcMotorSimple.Direction.REVERSE);
         backLeft.setDirection(DcMotorSimple.Direction.REVERSE);
 
-        // 3. Brake when stopped so the robot doesn't coast past 24 inches
+        // 3. Brake when stopped so the robot holds its position
         frontLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         frontRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backLeft.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
         backRight.setZeroPowerBehavior(DcMotor.ZeroPowerBehavior.BRAKE);
 
-        telemetry.addLine("Ready - No Pinpoint needed");
+        telemetry.addLine("Ready - Encoders calibrated");
         telemetry.update();
 
         waitForStart();
 
         if (opModeIsActive()) {
-            // Drive forward 24 inches at 50% speed
-            driveInches(24.0, 0.5);
+            // Change the first number below to whatever exact distance in inches you want!
+            driveInches(18.0, 0.4);
         }
     }
 
     private void driveInches(double inches, double speed) {
+        // Automatically converts your desired inches into correct encoder ticks
         int targetTicks = (int) Math.round(inches * TICKS_PER_INCH);
 
         // Reset encoders to 0
@@ -65,17 +68,17 @@ public class rushedauton extends LinearOpMode {
         backLeft.setMode(DcMotor.RunMode.RUN_TO_POSITION);
         backRight.setMode(DcMotor.RunMode.RUN_TO_POSITION);
 
-        // Apply motor power
+        // Apply motor power (kept at 0.4 for controlled, safe movement)
         frontLeft.setPower(speed);
         frontRight.setPower(speed);
         backLeft.setPower(speed);
         backRight.setPower(speed);
 
         // Wait until all motors reach the target
-        while (opModeIsActive() &&
-                (frontLeft.isBusy() && frontRight.isBusy() && backLeft.isBusy() && backRight.isBusy())) {
+        while (opModeIsActive() && frontLeft.isBusy() && frontRight.isBusy()) {
+            telemetry.addData("Target Inches", inches);
             telemetry.addData("Target Ticks", targetTicks);
-            telemetry.addData("Current Pos", frontLeft.getCurrentPosition());
+            telemetry.addData("Current Ticks", frontLeft.getCurrentPosition());
             telemetry.update();
         }
 
